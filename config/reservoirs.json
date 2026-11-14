@@ -65,6 +65,19 @@
       "ntg": 0.55,
       "permeability_md": 350.0,
       "ln_permeability_sd": 0.70,
+      "petrophysical_model": "pressure_space_gassum_sand_v1",
+      "porosity_depth_trend": {
+        "intercept": 0.38608518,
+        "slope_per_m": -0.0000796026,
+        "minimum": 0.12,
+        "maximum": 0.30
+      },
+      "porosity_permeability_transform": {
+        "log10_intercept": -0.24105203,
+        "log10_slope_times_porosity": 11.54564195,
+        "minimum_md": 10.0,
+        "maximum_md": 2000.0
+      },
       "thickness_relative_sd": 0.18,
       "valid_depth_min_m": 800,
       "valid_depth_max_m": 3000,

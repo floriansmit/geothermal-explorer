@@ -12,7 +12,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 type PropertyKey = "top_depth" | "thickness_mean" | "ntg" | "porosity" | "permeability" | "temperature" | "transmissivity" | "confidence";
 type Point = Record<PropertyKey | "lon" | "lat" | "valid_mask" | "ntg" | "well_support", number>;
-type Reservoir = { id: string; name: string; assessment_type: "ates" | "deep_geothermal"; status: string; points: Point[] };
+type Reservoir = { id: string; name: string; assessment_type: "ates" | "deep_geothermal"; status: string; petrophysical_model?: string; points: Point[] };
 type Well = { name: string; lon: number; lat: number; role: "conditioning" | "tops_only" };
 type Model = { model_version: string; disclaimer: string; reservoirs: Reservoir[]; wells: Well[] };
 type ThermoPropertyKey = "power" | "heat_pump_power" | "flow_rate" | "prd_temp" | "inj_temp" | "pres" | "welld" | "capex" | "opex" | "utc" | "npv" | "hprod" | "cop" | "cophp" | "transmissivity_with_ntg" | "thickness" | "permeability" | "transmissivity";
@@ -253,7 +253,7 @@ export default function Home() {
           </label>
           <button className={`layer-toggle ${showTopography ? "active" : ""}`} onClick={() => setShowTopography((value) => !value)}><Mountain /><span><strong>OpenStreetMap basemap</strong><small>{showTopography ? "Visible · roads, places and terrain" : "Hidden"}</small></span></button>
           {reservoir && <div className="reservoir-card"><div className="reservoir-card-top"><Database /><Badge variant="outline" className="model-badge">{reservoir.assessment_type === "ates" ? "ATES" : "Deep geothermal"}</Badge></div><strong>{reservoir.name}</strong><span>{reservoir.status.replace("_", " ")}</span></div>}
-          <div className="notice"><Sigma /><p><strong>Evidence-aware properties</strong>Supplied formation tops and interpreted PHIE, PERM_GEUS and Vshale curves condition the priors near wells.</p></div>
+          <div className="notice"><Sigma /><p>{reservoir?.petrophysical_model === "pressure_space_gassum_sand_v1" ? <><strong>Pressure Space-calibrated Gassum</strong>Sand porosity follows the robust PHIE depth trend; permeability follows the paired PHIE–PERM_GEUS transform used by Pressure Space.</> : <><strong>Evidence-aware properties</strong>Supplied formation tops and interpreted PHIE, PERM_GEUS and Vshale curves condition the priors near wells.</>}</p></div>
         </TabsContent>
         <TabsContent value="pythermogis" className="sidebar-tab-content">
           <section><p className="eyebrow">Dynamic grid results</p><h2>PyThermoGIS</h2><p className="panel-intro">Explore stochastic doublet-performance outputs calculated for each 2 km model cell.</p></section>

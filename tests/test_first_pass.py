@@ -22,4 +22,29 @@ def test_reservoir_contract_and_depth_sign(tmp_path, monkeypatch):
     assert ds.top_depth.item() > 0
     assert ds.base_depth.item() >= ds.top_depth.item()
     assert ds.thickness_mean.item() >= 0
-    assert "well curves" in ds.attrs["property_source"]
+    assert "Pressure Space Gassum sand calibration" in ds.attrs["property_source"]
+
+
+def test_gassum_uses_pressure_space_depth_and_permeability_trends():
+    config = json.loads((ROOT / "config" / "reservoirs.json").read_text())
+    spec = next(item for item in config["reservoirs"] if item["id"] == "gassum")
+    depths = np.array([[1500.0, 2000.0, 2500.0]])
+    x = np.array([[0.0, 1000.0, 2000.0]])
+    y = np.zeros_like(x)
+
+    porosity, _, permeability, _ = first_pass._property_fields(spec, depths, x, y, [])
+
+    expected_porosity = np.clip(
+        0.38608518 - 0.0000796026 * depths,
+        0.12,
+        0.30,
+    )
+    expected_permeability = np.clip(
+        10.0 ** (-0.24105203 + 11.54564195 * expected_porosity),
+        10.0,
+        2000.0,
+    )
+    np.testing.assert_allclose(porosity, expected_porosity)
+    np.testing.assert_allclose(permeability, expected_permeability)
+    assert np.all(np.diff(porosity[0]) < 0)
+    assert np.all(np.diff(permeability[0]) < 0)

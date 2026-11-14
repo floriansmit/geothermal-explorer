@@ -27,9 +27,27 @@ def _property_fields(spec: dict, depth: np.ndarray, x: np.ndarray, y: np.ndarray
         (y - y.mean()) / 8000.0
     )
     burial = np.exp(-np.maximum(depth - 1500.0, 0.0) / 5500.0)
-    porosity = np.clip(spec["porosity"] * burial**0.35 * spatial, 0.03, 0.42)
+    calibrated = "porosity_depth_trend" in spec and "porosity_permeability_transform" in spec
+    if calibrated:
+        trend = spec["porosity_depth_trend"]
+        porosity = np.clip(
+            trend["intercept"] + trend["slope_per_m"] * depth,
+            trend["minimum"],
+            trend["maximum"],
+        )
+        transform = spec["porosity_permeability_transform"]
+        permeability = np.clip(
+            10.0 ** (
+                transform["log10_intercept"]
+                + transform["log10_slope_times_porosity"] * porosity
+            ),
+            transform["minimum_md"],
+            transform["maximum_md"],
+        )
+    else:
+        porosity = np.clip(spec["porosity"] * burial**0.35 * spatial, 0.03, 0.42)
+        permeability = np.clip(spec["permeability_md"] * burial * spatial**2.0, 0.01, 5000)
     ntg = np.clip(spec["ntg"] * (0.94 + 0.08 * spatial), 0.02, 0.95)
-    permeability = np.clip(spec["permeability_md"] * burial * spatial**2.0, 0.01, 5000)
     support = np.zeros_like(depth)
     usable = [item for item in samples if any(key in item for key in ("porosity", "permeability_md", "ntg"))]
     if usable:
@@ -39,14 +57,18 @@ def _property_fields(spec: dict, depth: np.ndarray, x: np.ndarray, y: np.ndarray
         total = np.sum(weights, axis=0)
         support = np.clip(total, 0.0, 1.0)
         blend = 0.72 * support
-        for key, field in (("porosity", porosity), ("ntg", ntg)):
+        # Gassum's Pressure Space trend already summarizes the formation-level
+        # sand observations. Re-blending complete-interval well medians would
+        # double count those wells and reintroduce shale-rich values.
+        blend_fields = (("ntg", ntg),) if calibrated else (("porosity", porosity), ("ntg", ntg))
+        for key, field in blend_fields:
             available = np.array([key in item for item in usable])
             if available.any():
                 weighted = np.sum(weights[available] * np.array([item[key] for item in usable if key in item])[:, None, None], axis=0)
                 denominator = np.maximum(np.sum(weights[available], axis=0), 1e-12)
                 field[:] = field * (1.0 - blend) + weighted / denominator * blend
         available = np.array(["permeability_md" in item for item in usable])
-        if available.any():
+        if available.any() and not calibrated:
             weighted_log = np.sum(weights[available] * np.array([np.log(item["permeability_md"]) for item in usable if "permeability_md" in item])[:, None, None], axis=0)
             denominator = np.maximum(np.sum(weights[available], axis=0), 1e-12)
             permeability[:] = np.exp(np.log(permeability) * (1.0 - blend) + weighted_log / denominator * blend)
@@ -126,7 +148,11 @@ def build_dataset(spec: dict, config: dict, x: np.ndarray, y: np.ndarray, sample
             "crs": config["crs"],
             "vertical_reference": "MSL",
             "geometry_source": "DECODE EarthVision horizons",
-            "property_source": "supplied PHIE (NPHI fallback), PERM_GEUS and Vshale well curves blended with regional priors",
+            "property_source": (
+                "Pressure Space Gassum sand calibration: Vshale <= 0.40 PHIE depth trend and paired PHIE-PERM_GEUS transform; NTG conditioned by supplied wells"
+                if spec.get("petrophysical_model") == "pressure_space_gassum_sand_v1"
+                else "supplied PHIE (NPHI fallback), PERM_GEUS and Vshale well curves blended with regional priors"
+            ),
             "temperature_source": "linear geothermal gradient",
             "created_at": datetime.now(UTC).isoformat(),
         }
@@ -193,6 +219,7 @@ def _preview_record(ds: xr.Dataset, spec: dict, step: int = 4) -> dict:
         "name": spec["name"],
         "assessment_type": spec["assessment_type"],
         "status": spec["status"],
+        "petrophysical_model": spec.get("petrophysical_model", "well_conditioned_regional_prior"),
         "points": points,
     }
 
@@ -210,10 +237,10 @@ def main() -> None:
     xx, yy = np.meshgrid(x, y)
     topography = nearest_resample(read_surface(SOURCE / "Topography"), xx, yy)
     preview = {
-        "model_version": "well-conditioned-first-pass-2026-09-16",
+        "model_version": "pressure-space-aligned-gassum-2026-11-14",
         "contract_version": config["contract_version"],
         "crs": config["crs"],
-        "disclaimer": "Geometry is model-derived. Properties are a first-pass blend of supplied well curves and regional priors; GO-Forward relationships are not present in this delivery.",
+        "disclaimer": "Geometry is model-derived. Gassum porosity and permeability use the Pressure Space sand calibration; other formations remain first-pass blends of supplied well curves and regional priors.",
         "topography": {"points": []},
         "wells": [],
         "reservoirs": [],
