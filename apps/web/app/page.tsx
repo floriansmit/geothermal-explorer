@@ -223,7 +223,7 @@ export default function Home() {
 
   return <main className="app-shell">
     <header className="topbar">
-      <a className="ggs-return" href="https://www.greengrowthscientific.com/" aria-label="Return to the Green Growth Scientific website">← GGS site</a>
+      <a className="ggs-return" href="https://www.greengrowthscientific.com/#work" target="_blank" rel="noopener noreferrer" aria-label="Open the Green Growth Scientific work section in a new tab">← GGS site</a>
       <div className="brand-mark"><Layers3 /></div><div><h1>DECODE</h1><p>Regional geothermal explorer</p></div>
       <div className="workspace-switch" role="group" aria-label="Workspace"><button className={workspace === "demo" ? "active" : ""} onClick={() => setWorkspace("demo")}><MapIcon /> Demo</button><button className={workspace === "build" ? "active" : ""} onClick={() => setWorkspace("build")}><Box /> Build Model</button><button className={workspace === "simulator" ? "active" : ""} aria-pressed={workspace === "simulator"} onClick={() => setWorkspace("simulator")}><Waves /> Doublet simulator</button></div>
       <div className="topbar-status"><span className="status-dot" /> Well-conditioned first pass <span className="topbar-divider" /> EPSG:23032</div>
